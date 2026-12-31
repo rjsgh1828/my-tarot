@@ -1,0 +1,1710 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="내 타로">
+<meta name="theme-color" content="#0b0a09">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<title>내 타로 리딩</title>
+<style>
+/*
+ * Visual concept exploration:
+ * 1) 미드나잇 블루 벨벳 천 + 실버 엣지 카드 (프리즈마 비전 무드)
+ * 2) 차분한 스톤 그레이 제단 + 먹선 미니멀 카드
+ * 3) 웜 아이보리 리넨 보드 + 골드 라인 카드
+ *
+ * Chosen: 미드나잇 블루 벨벳 & 실버 엣지.
+ * Ground: 깊은 밤하늘 블루(#0d1b33 → #060d1a).
+ * Flow:
+ * 1) 스프레드(장수) 선택
+ * 2) 전체화면 78장 덱에서 직접 터치해 뽑기 (선택한 순서 번호 표시)
+ * 3) 다 고르면 자동으로 스프레드 위치에 배치 + 순차 공개 (정방향 전용, 깔끔한 카드 모양)
+ */
+
+:root {
+  --bg-center: #1e1c1a;
+  --bg-edge: #0b0a09;
+  --silver: #d4b46c;
+  --silver-bright: #f2dc9b;
+  --silver-dim: rgba(212, 180, 108, 0.34);
+  --surface: rgba(16, 14, 12, 0.92);
+  --surface-solid: #161412;
+  --text: #f5efe2;
+  --text-dim: #b6aa94;
+  --accent: #e5c678;
+  --danger: #e47d86;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-edge);
+  color: var(--text);
+  font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  background: radial-gradient(ellipse 95% 75% at 50% 35%, var(--bg-center) 0%, #12100e 58%, var(--bg-edge) 100%);
+  position: relative;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.screen.active {
+  display: flex;
+}
+
+/* ===========================
+   SCREEN 1: SETUP
+   =========================== */
+.setup-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(28px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.setup-inner {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.setup-header {
+  text-align: center;
+  padding: 8px 0 4px;
+}
+
+.setup-header h1 {
+  font-family: "Hahmlet", serif;
+  font-size: 26px;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--silver-bright);
+  letter-spacing: 0.02em;
+}
+
+.setup-header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+.spread-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.spread-option {
+  background: rgba(11, 24, 46, 0.82);
+  border: 1px solid rgba(203, 216, 234, 0.25);
+  border-radius: 14px;
+  padding: 16px 14px;
+  text-align: left;
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 78px;
+}
+
+.spread-option:active { transform: scale(0.97); }
+
+.spread-option.selected {
+  border-color: var(--silver-bright);
+  background: linear-gradient(135deg, rgba(118, 168, 240, 0.22), rgba(162, 134, 224, 0.2));
+  box-shadow: 0 0 0 1px rgba(240, 245, 252, 0.25), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.spread-option .sp-count {
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--silver-bright);
+  line-height: 1;
+}
+
+.spread-option .sp-name {
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.spread-option .sp-desc {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.spread-option.span-full {
+  grid-column: 1 / -1;
+}
+
+.custom-row {
+  grid-column: 1 / -1;
+  background: rgba(11, 24, 46, 0.82);
+  border: 1px solid rgba(203, 216, 234, 0.25);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.custom-row.selected {
+  border-color: var(--silver-bright);
+  background: linear-gradient(135deg, rgba(118, 168, 240, 0.22), rgba(162, 134, 224, 0.2));
+}
+
+.custom-row-left strong {
+  display: block;
+  font-size: 14px;
+}
+
+.custom-row-left span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stepper button {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid var(--silver-dim);
+  background: rgba(6, 14, 28, 0.8);
+  color: var(--silver-bright);
+  font-size: 18px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepper span {
+  min-width: 28px;
+  text-align: center;
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.question-box input {
+  width: 100%;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid rgba(203, 216, 234, 0.28);
+  background: rgba(6, 14, 28, 0.78);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 0 14px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.question-box input::placeholder { color: rgba(157, 176, 201, 0.55); }
+
+.question-label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 6px;
+}
+
+.primary-cta {
+  width: 100%;
+  height: 52px;
+  border-radius: 14px;
+  border: 1px solid #fff;
+  background: linear-gradient(135deg, #dce9fa 0%, #b5c7e2 55%, #c8b8eb 100%);
+  color: #0e1a2e;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42);
+  transition: transform 0.12s ease;
+}
+
+.primary-cta:active { transform: scale(0.98); }
+
+.secondary-link-btn {
+  width: 100%;
+  height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(203, 216, 234, 0.28);
+  background: transparent;
+  color: var(--text-dim);
+  font-family: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* ===========================
+   SCREEN 2: FULL-SCREEN DRAW
+   =========================== */
+.draw-topbar {
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(5, 11, 22, 0.9);
+  border-bottom: 1px solid rgba(203, 216, 234, 0.18);
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.draw-progress {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.draw-progress strong {
+  font-family: "Hahmlet", serif;
+  font-size: 16px;
+  color: var(--silver-bright);
+  white-space: nowrap;
+}
+
+.draw-progress span {
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+
+.pill-btn {
+  min-width: 44px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 216, 234, 0.3);
+  background: rgba(14, 28, 52, 0.88);
+  color: var(--silver-bright);
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.pill-btn:active { transform: scale(0.95); }
+
+.draw-grid-wrap {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 10px calc(24px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling: touch;
+}
+
+.draw-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.pick-card {
+  aspect-ratio: 2 / 3.25;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 180, 108, 0.65);
+  background: #0d0c0a url("assets/card_back.jpg") center/cover no-repeat;
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, opacity 0.2s ease;
+}
+
+.pick-card:active {
+  transform: scale(0.93);
+}
+
+.pick-card.picked {
+  transform: translateY(-4px) scale(0.96);
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px #a6c9ff, 0 8px 18px rgba(138, 188, 255, 0.45);
+}
+
+.pick-card.picked::after {
+  content: attr(data-order);
+  position: absolute;
+  inset: 0;
+  border-radius: 5px;
+  background: rgba(11, 24, 48, 0.62);
+  color: #fff;
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+.draw-grid.shuffling .pick-card {
+  animation: deckPulse 0.38s ease;
+}
+
+@keyframes deckPulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(0.92); opacity: 0.72; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.draw-done-banner {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 13, 26, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.draw-done-banner.show { display: flex; }
+
+.draw-done-pill {
+  background: rgba(12, 26, 50, 0.96);
+  border: 1px solid var(--silver-bright);
+  border-radius: 999px;
+  padding: 12px 22px;
+  font-family: "Hahmlet", serif;
+  font-size: 16px;
+  color: var(--silver-bright);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+/* ===========================
+   SCREEN 3: AUTO-ARRANGED READING
+   =========================== */
+.read-topbar {
+  padding: calc(10px + env(safe-area-inset-top)) 14px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(5, 11, 22, 0.9);
+  border-bottom: 1px solid rgba(203, 216, 234, 0.18);
+  flex-shrink: 0;
+}
+
+.read-title-wrap {
+  min-width: 0;
+  text-align: center;
+  flex: 1;
+}
+
+.read-title-wrap strong {
+  display: block;
+  font-family: "Hahmlet", serif;
+  font-size: 15px;
+  color: var(--silver-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.read-title-wrap span {
+  display: block;
+  font-size: 11px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.read-stage {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 12px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+/* Spread container layouts */
+.spread-board {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* Standard flexible grid layout for 1, 3, N cards */
+.spread-board.layout-row {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.spread-board.layout-row .slot-item {
+  width: 102px;
+}
+
+.spread-board.layout-one .slot-item {
+  width: 186px;
+}
+
+/* 5-card choice spread */
+.spread-board.layout-choice {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 10px;
+  max-width: 380px;
+  align-items: start;
+}
+
+.spread-board.layout-choice .slot-item { width: 100%; }
+.spread-board.layout-choice .spos-1 { grid-column: 2; grid-row: 3; }
+.spread-board.layout-choice .spos-2 { grid-column: 1; grid-row: 2; }
+.spread-board.layout-choice .spos-3 { grid-column: 3; grid-row: 2; }
+.spread-board.layout-choice .spos-4 { grid-column: 1; grid-row: 1; }
+.spread-board.layout-choice .spos-5 { grid-column: 3; grid-row: 1; }
+
+/* 5-card compatibility spread */
+.spread-board.layout-compat {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 10px;
+  max-width: 390px;
+  align-items: center;
+}
+
+.spread-board.layout-compat .slot-item { width: 100%; }
+.spread-board.layout-compat .spos-1 { grid-column: 1; grid-row: 1; }
+.spread-board.layout-compat .spos-2 { grid-column: 1; grid-row: 2; }
+.spread-board.layout-compat .spos-3 { grid-column: 3; grid-row: 1; }
+.spread-board.layout-compat .spos-4 { grid-column: 3; grid-row: 2; }
+.spread-board.layout-compat .spos-5 { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+
+/* 10-card Celtic cross (clean mobile-readable grid!) */
+.spread-board.layout-celtic {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px 7px;
+  max-width: 440px;
+  align-items: start;
+}
+
+.spread-board.layout-celtic .slot-item { width: 100%; }
+.spread-board.layout-celtic .spos-1 { grid-column: 2; grid-row: 2; }
+.spread-board.layout-celtic .spos-2 { grid-column: 2; grid-row: 3; } /* shown cleanly below #1 or labeled 장애/교차 so nothing overlaps & stays upright! */
+.spread-board.layout-celtic .spos-3 { grid-column: 2; grid-row: 4; }
+.spread-board.layout-celtic .spos-4 { grid-column: 1; grid-row: 2; }
+.spread-board.layout-celtic .spos-5 { grid-column: 2; grid-row: 1; }
+.spread-board.layout-celtic .spos-6 { grid-column: 3; grid-row: 2; }
+.spread-board.layout-celtic .spos-7 { grid-column: 4; grid-row: 4; }
+.spread-board.layout-celtic .spos-8 { grid-column: 4; grid-row: 3; }
+.spread-board.layout-celtic .spos-9 { grid-column: 4; grid-row: 2; }
+.spread-board.layout-celtic .spos-10 { grid-column: 4; grid-row: 1; }
+
+/* Individual card slot */
+.slot-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  opacity: 0;
+  transform: translateY(14px) scale(0.94);
+  animation: cardArrive 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardArrive {
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.slot-meta {
+  font-size: 11px;
+  color: var(--text-dim);
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.layout-celtic .slot-meta {
+  white-space: normal;
+  word-break: keep-all;
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.slot-meta strong {
+  color: var(--silver-bright);
+  font-family: "Bodoni Moda", Georgia, serif;
+  margin-right: 2px;
+}
+
+.tarot-card {
+  width: 100%;
+  aspect-ratio: 2 / 3.35;
+  perspective: 720px;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+
+.tarot-inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 7px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+}
+
+.tarot-card.face-down .tarot-inner {
+  transform: rotateY(180deg);
+}
+
+.tarot-face, .tarot-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border: 1.5px solid rgba(212, 180, 108, 0.72);
+}
+
+.tarot-back {
+  transform: rotateY(180deg);
+  background: #0d0c0a url("assets/card_back.jpg") center/cover no-repeat;
+}
+
+/* Cohesive Black & Gold Korean Oriental Card Styling */
+.tarot-face.is-major,
+.tarot-face.is-minor {
+  background: #0e0d0b;
+  padding: 0;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Illustrated cards: rock-solid absolute layout so iOS WebKit never collapses <img> inside 3D flip */
+.tarot-face.has-img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: #0b0a09;
+  padding: 0;
+}
+
+.tarot-face.has-img .card-img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: calc(100% - 24px);
+  object-fit: cover;
+  object-position: center center;
+  display: block;
+  z-index: 0;
+}
+
+.tarot-face.has-img .img-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 24px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 2px 3px;
+  text-align: center;
+  background: linear-gradient(180deg, #1a150d 0%, #0d0b08 55%, #090806 100%);
+  border-top: 1px solid rgba(212, 180, 108, 0.72);
+  box-shadow: inset 0 1px 0 rgba(246, 226, 170, 0.14);
+}
+
+.tarot-face.has-img .img-num {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f2dc9b;
+  background: rgba(11, 10, 9, 0.72);
+  border: 1px solid rgba(212, 180, 108, 0.45);
+  border-radius: 999px;
+  padding: 1px 6px;
+  line-height: 1.25;
+}
+
+.tarot-face.has-img .img-caption .c-ko {
+  display: block;
+  color: #f7e8bd;
+  font-family: "Hahmlet", serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layout-celtic .tarot-face.has-img .card-img {
+  height: calc(100% - 20px);
+}
+
+.layout-celtic .tarot-face.has-img .img-caption {
+  height: 20px;
+  padding: 1px 2px;
+}
+
+.layout-celtic .tarot-face.has-img .img-caption .c-ko {
+  font-size: 9.5px;
+  letter-spacing: -0.35px;
+}
+
+.layout-one .tarot-face.has-img .card-img,
+#dtCardWrap .tarot-face.has-img .card-img {
+  height: calc(100% - 40px);
+}
+
+.layout-one .tarot-face.has-img .img-caption,
+#dtCardWrap .tarot-face.has-img .img-caption {
+  height: 40px;
+  padding: 6px 8px;
+  border-top-width: 1.5px;
+}
+
+.layout-one .tarot-face.has-img .img-caption .c-ko,
+#dtCardWrap .tarot-face.has-img .img-caption .c-ko {
+  font-size: 16px;
+  letter-spacing: 0.2px;
+}
+
+.layout-one .tarot-face.has-img .img-num,
+#dtCardWrap .tarot-face.has-img .img-num {
+  font-size: 14px;
+  padding: 3px 11px;
+  top: 10px;
+}
+
+.major-box {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 180, 108, 0.42);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 4px 5px;
+  position: relative;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #1d1914 0%, #0d0c0a 72%);
+}
+
+.major-box .art-layer { display: none; }
+
+.major-box .c-num {
+  position: relative;
+  z-index: 2;
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ecd28e;
+}
+
+.major-box .c-sym {
+  position: relative;
+  z-index: 2;
+  width: 56%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.major-box .c-sym svg { width: 100%; height: auto; }
+
+.major-box .c-label {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 3px 2px 1px;
+  text-align: center;
+  border-top: 1px solid rgba(212, 180, 108, 0.25);
+}
+
+.c-ko {
+  font-family: "Hahmlet", serif;
+  font-size: 10px;
+  font-weight: 600;
+  color: #f3e4b8;
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+.layout-one .c-ko { font-size: 15px; }
+.layout-one .c-num { font-size: 16px; }
+
+.tarot-face.is-minor .art-layer { display: none; }
+
+.minor-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 6px 0;
+  font-family: "Bodoni Moda", Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e8cc82;
+}
+
+.layout-one .minor-top { font-size: 16px; padding: 8px 10px 0; }
+
+.minor-mid {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20%;
+}
+
+.minor-mid svg { width: 100%; height: auto; }
+
+.minor-bot {
+  position: relative;
+  z-index: 2;
+  padding: 4px 3px 6px;
+  border-top: 1px solid rgba(212, 180, 108, 0.22);
+  text-align: center;
+}
+
+.minor-bot .c-ko {
+  color: #f3e4b8;
+}
+
+.read-dock {
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  background: rgba(5, 11, 22, 0.94);
+  border-top: 1px solid rgba(203, 216, 234, 0.2);
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.read-dock button {
+  flex: 1;
+  height: 44px;
+  border-radius: 11px;
+  border: 1px solid rgba(203, 216, 234, 0.3);
+  background: rgba(14, 29, 54, 0.9);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.read-dock button.primary {
+  background: linear-gradient(135deg, #dce9fa 0%, #b5c7e2 60%, #c8b8eb 100%);
+  border-color: #fff;
+  color: #0e1a2e;
+  font-weight: 700;
+}
+
+/* Sheets */
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(3, 8, 18, 0.7);
+  z-index: 80;
+  display: none;
+  align-items: flex-end;
+  justify-content: center;
+}
+.sheet-backdrop.open { display: flex; }
+
+.sheet {
+  width: 100%;
+  max-width: 500px;
+  max-height: 82vh;
+  background: #0d1c36;
+  border-top: 1.5px solid var(--silver);
+  border-radius: 18px 18px 0 0;
+  padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  color: var(--text);
+}
+
+.sheet-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(203, 216, 234, 0.36);
+  margin: 0 auto 12px;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.sheet-head h2 {
+  font-family: "Hahmlet", serif;
+  font-size: 20px;
+  margin: 0;
+  color: var(--silver-bright);
+}
+
+.sheet-head span {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.detail-card-wrap {
+  width: min(74vw, 290px);
+  flex-shrink: 0;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.72));
+}
+
+.detail-card-wrap .tarot-card {
+  border-radius: 10px;
+}
+
+.detail-card-wrap .tarot-inner,
+.detail-card-wrap .tarot-face {
+  border-radius: 10px;
+}
+
+.detail-info {
+  width: 100%;
+  min-width: 0;
+  text-align: center;
+}
+
+.tag-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 10px; }
+.tag {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(212, 180, 108, 0.45);
+  background: rgba(212, 180, 108, 0.12);
+  color: var(--silver-bright);
+}
+
+.detail-kw {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.field { margin-bottom: 12px; }
+.field label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 6px; }
+.field input, .field textarea {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(203, 216, 234, 0.3);
+  background: rgba(6, 14, 28, 0.85);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  padding: 10px 12px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.field textarea { min-height: 78px; resize: vertical; }
+
+.history-list { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.history-item {
+  border: 1px solid rgba(203, 216, 234, 0.22);
+  background: rgba(7, 16, 32, 0.8);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.history-meta { min-width: 0; flex: 1; }
+.history-meta strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-meta span { display: block; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+.toast {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: rgba(12, 26, 50, 0.96);
+  border: 1px solid var(--silver);
+  color: var(--silver-bright);
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  z-index: 120;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (min-width: 680px) {
+  .draw-grid { grid-template-columns: repeat(9, 1fr); gap: 9px; }
+  .spread-board.layout-row .slot-item { width: 128px; }
+  .spread-board.layout-choice { max-width: 480px; }
+  .spread-board.layout-compat { max-width: 500px; gap: 18px 16px; }
+  .spread-board.layout-celtic { max-width: 560px; gap: 12px 10px; }
+  .sheet { border-radius: 18px; margin-bottom: 24px; border: 1.5px solid var(--silver); }
+  .sheet-backdrop { align-items: center; }
+}
+</style>
+</head>
+<body>
+
+<!-- SCREEN 1: SETUP -->
+<section class="screen active" id="screenSetup">
+  <div class="setup-scroll">
+    <div class="setup-inner">
+      <header class="setup-header">
+        <h1>내 타로 리딩</h1>
+        <p>78장 풀 덱 · 정방향 전용 · 전체화면 선택</p>
+      </header>
+
+      <div class="spread-grid" id="spreadOptions">
+        <button type="button" class="spread-option" data-type="one" data-count="1">
+          <div class="sp-count">1</div>
+          <div class="sp-name">원카드</div>
+          <div class="sp-desc">오늘의 핵심 · 빠른 답변</div>
+        </button>
+        <button type="button" class="spread-option selected" data-type="three" data-count="3">
+          <div class="sp-count">3</div>
+          <div class="sp-name">3카드</div>
+          <div class="sp-desc">과거 · 현재 · 미래</div>
+        </button>
+        <button type="button" class="spread-option" data-type="choice" data-count="5">
+          <div class="sp-count">5</div>
+          <div class="sp-name">양자택일</div>
+          <div class="sp-desc">현재 상황과 A·B 결과</div>
+        </button>
+        <button type="button" class="spread-option" data-type="celtic" data-count="10">
+          <div class="sp-count">10</div>
+          <div class="sp-name">켈틱 크로스</div>
+          <div class="sp-desc">깊은 종합 리딩</div>
+        </button>
+        <button type="button" class="spread-option span-full" data-type="compat" data-count="5">
+          <div class="sp-count">5</div>
+          <div class="sp-name">궁합</div>
+          <div class="sp-desc">남자 외면·내면 · 여자 외면·내면 · 가운데 궁합</div>
+        </button>
+        <div class="custom-row" id="customRow">
+          <div class="custom-row-left">
+            <strong>직접 장수 정하기</strong>
+            <span>1장 ~ 10장 자유 배열</span>
+          </div>
+          <div class="stepper">
+            <button type="button" id="stepMinus">−</button>
+            <span id="customCount">4</span>
+            <button type="button" id="stepPlus">+</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="question-box">
+        <label class="question-label" for="setupQuestion">질문 (선택)</label>
+        <input type="text" id="setupQuestion" placeholder="마음속 질문을 적어 두셔도 좋아요">
+      </div>
+
+      <button type="button" class="primary-cta" id="btnStartDraw">셔플하고 카드 뽑기</button>
+      <button type="button" class="secondary-link-btn" id="btnOpenHistorySetup">저장된 리딩 기록 보기</button>
+    </div>
+  </div>
+</section>
+
+<!-- SCREEN 2: FULL-SCREEN DRAW -->
+<section class="screen" id="screenDraw">
+  <header class="draw-topbar">
+    <button type="button" class="pill-btn" id="btnDrawBack">처음으로</button>
+    <div class="draw-progress">
+      <strong id="drawProgressText">0 / 3장 선택</strong>
+      <span id="drawSpreadHint">원하는 카드를 탭해 골라 주세요</span>
+    </div>
+    <button type="button" class="pill-btn" id="btnReshuffle">섞기</button>
+  </header>
+
+  <div class="draw-grid-wrap">
+    <div class="draw-grid" id="drawGrid"></div>
+  </div>
+
+  <div class="draw-done-banner" id="drawDoneBanner">
+    <div class="draw-done-pill">선택 완료 · 배치 중...</div>
+  </div>
+</section>
+
+<!-- SCREEN 3: AUTO-ARRANGED READING -->
+<section class="screen" id="screenRead">
+  <header class="read-topbar">
+    <button type="button" class="pill-btn" id="btnReadHome">새로</button>
+    <div class="read-title-wrap">
+      <strong id="readSpreadName">3카드 리딩</strong>
+      <span id="readQuestionText">정방향 · 78장 풀 덱</span>
+    </div>
+    <button type="button" class="pill-btn" id="btnFlipAll">모두 뒤집기</button>
+  </header>
+
+  <div class="read-stage">
+    <div class="spread-board layout-row" id="spreadBoard"></div>
+  </div>
+
+  <footer class="read-dock">
+    <button type="button" id="btnOpenSave">메모·저장</button>
+    <button type="button" id="btnOpenHistoryRead">기록</button>
+    <button type="button" class="primary" id="btnDrawAgain">다시 뽑기</button>
+  </footer>
+</section>
+
+<!-- Detail Sheet -->
+<div class="sheet-backdrop" id="detailSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 id="dtTitle">바보</h2>
+        <span id="dtSub">The Fool</span>
+      </div>
+      <button type="button" class="pill-btn" data-close="detailSheet">닫기</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-card-wrap" id="dtCardWrap"></div>
+      <div class="detail-info">
+        <div class="tag-row">
+          <span class="tag" id="dtPosTag">1 · 과거</span>
+          <span class="tag" id="dtSeasonTag">메이저</span>
+        </div>
+        <div class="detail-kw" id="dtKw"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save & History Sheet -->
+<div class="sheet-backdrop" id="historySheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div>
+        <h2 id="histTitle">리딩 기록</h2>
+        <span>현재 결과를 저장하거나 이전 기록을 불러와요</span>
+      </div>
+      <button type="button" class="pill-btn" data-close="historySheet">닫기</button>
+    </div>
+
+    <div id="saveFormWrap">
+      <div class="field">
+        <label for="memoQuestion">질문 / 주제</label>
+        <input type="text" id="memoQuestion" placeholder="예: 이번 달 흐름은 어떨까?">
+      </div>
+      <div class="field">
+        <label for="memoNote">리딩 메모</label>
+        <textarea id="memoNote" placeholder="느낌, 키워드, 상담 메모"></textarea>
+      </div>
+      <button type="button" class="primary-cta" id="btnSaveReading" style="height:46px;font-size:14px;">현재 리딩 저장하기</button>
+    </div>
+
+    <div class="history-list" id="historyList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // --- Full 78 Tarot Cards (Major 22 + Minor 56, Upright Only) ---
+  const MAJOR_CARDS = [
+    { id: "m0", num: "0", ko: "바보", en: "The Fool", sym: "sun", img: "assets/m0.jpg", p1: "#18335e", p2: "#4a82b5", p3: "#f0c98d", kw: "새로운 시작, 자유, 순수함, 설레는 모험" },
+    { id: "m1", num: "I", ko: "마법사", en: "The Magician", sym: "wand", img: "assets/m1.jpg", p1: "#211d4a", p2: "#5e438a", p3: "#f2b880", kw: "실행력, 창의력, 집중, 원하는 바를 현실화" },
+    { id: "m2", num: "II", ko: "여사제", en: "The High Priestess", sym: "moon", img: "assets/m2.jpg", p1: "#0c1c38", p2: "#264e7a", p3: "#b9d7f5", kw: "직관, 내면의 지혜, 비밀, 차분한 관조" },
+    { id: "m3", num: "III", ko: "여황제", en: "The Empress", sym: "star", img: "assets/m3.jpg", p1: "#1d3d35", p2: "#4c8062", p3: "#f4cf7a", kw: "풍요, 양육, 창조성, 편안한 안정감" },
+    { id: "m4", num: "IV", ko: "황제", en: "The Emperor", sym: "crown", img: "assets/m4.jpg", p1: "#3b1b2b", p2: "#7d3540", p3: "#eab472", kw: "질서, 리더십, 책임감, 단단한 구조" },
+    { id: "m5", num: "V", ko: "교황", en: "The Hierophant", sym: "key", img: "assets/m5.jpg", p1: "#1d2945", p2: "#455a88", p3: "#e4d2a4", kw: "전통, 조언자, 배움, 신뢰할 만한 기준" },
+    { id: "m6", num: "VI", ko: "연인", en: "The Lovers", sym: "heart", img: "assets/m6.jpg", p1: "#2c1e4a", p2: "#8f4d78", p3: "#f7c297", kw: "사랑, 조화, 중요한 선택, 깊은 인연" },
+    { id: "m7", num: "VII", ko: "전차", en: "The Chariot", sym: "wheel", img: "assets/m7.jpg", p1: "#102845", p2: "#2f6b8f", p3: "#e6b873", kw: "전진, 의지력, 승리, 목표를 향한 돌파" },
+    { id: "m8", num: "VIII", ko: "힘", en: "Strength", sym: "infinity", img: "assets/m8.jpg", p1: "#332240", p2: "#a85c43", p3: "#f5d388", kw: "인내, 용기, 온화한 통제, 흔들리지 않는 저력" },
+    { id: "m9", num: "IX", ko: "은둔자", en: "The Hermit", sym: "lantern", img: "assets/m9.jpg", p1: "#0e1d30", p2: "#2d4c66", p3: "#f7d98b", kw: "성찰, 고독, 내면 탐구, 잠시 쉬어가기" },
+    { id: "m10", num: "X", ko: "운명의 수레바퀴", en: "Wheel of Fortune", sym: "wheel", img: "assets/m10.jpg", p1: "#1a244e", p2: "#4a6fa5", p3: "#c9b3f2", kw: "전환점, 찾아오는 기회, 행운, 자연스러운 순환" },
+    { id: "m11", num: "XI", ko: "정의", en: "Justice", sym: "scales", img: "assets/m11.jpg", p1: "#1e273d", p2: "#4f607d", p3: "#d8e4f5", kw: "균형, 공정함, 책임, 명확한 판단" },
+    { id: "m12", num: "XII", ko: "매달린 사람", en: "The Hanged Man", sym: "halo", img: "assets/m12.jpg", p1: "#0d293e", p2: "#25667e", p3: "#89d2cc", kw: "관점 전환, 기다림, 내려놓음, 새로운 시각" },
+    { id: "m13", num: "XIII", ko: "죽음", en: "Death", sym: "crescent", img: "assets/m13.jpg", p1: "#121629", p2: "#3b355c", p3: "#c2cadb", kw: "끝과 새 출발, 정리, 피할 수 없는 변화" },
+    { id: "m14", num: "XIV", ko: "절제", en: "Temperance", sym: "cup", img: "assets/m14.jpg", p1: "#18334e", p2: "#4c7a99", p3: "#f2c6a0", kw: "조화, 균형, 중용, 서서히 아물어 가는 치유" },
+    { id: "m15", num: "XV", ko: "악마", en: "The Devil", sym: "horn", img: "assets/m15.jpg", p1: "#1c1224", p2: "#5e293d", p3: "#d97a66", kw: "집착, 유혹, 강한 욕망, 스스로 묶인 틀" },
+    { id: "m16", num: "XVI", ko: "탑", en: "The Tower", sym: "bolt", img: "assets/m16.jpg", p1: "#141a33", p2: "#4e3366", p3: "#f4aa6b", kw: "급변, 갑작스러운 각성, 기존 틀의 붕괴" },
+    { id: "m17", num: "XVII", ko: "별", en: "The Star", sym: "star", img: "assets/m17.jpg", p1: "#0f2042", p2: "#2e5e8f", p3: "#b8e3ff", kw: "희망, 치유, 영감, 맑고 평온한 회복" },
+    { id: "m18", num: "XVIII", ko: "달", en: "The Moon", sym: "moon", img: "assets/m18.jpg", p1: "#111b3b", p2: "#3d4678", p3: "#cbd8f7", kw: "불안, 모호함, 직감, 무의식의 신호" },
+    { id: "m19", num: "XIX", ko: "태양", en: "The Sun", sym: "sun", img: "assets/m19.jpg", p1: "#2d4c73", p2: "#d98c4a", p3: "#ffe28a", kw: "성공, 활력, 기쁨, 환하게 드러나는 명확함" },
+    { id: "m20", num: "XX", ko: "심판", en: "Judgement", sym: "horn", img: "assets/m20.jpg", p1: "#1d2647", p2: "#6b5a94", p3: "#f2d6a7", kw: "부활, 결단, 재평가, 다시 찾아오는 부름" },
+    { id: "m21", num: "XXI", ko: "세계", en: "The World", sym: "wreath", img: "assets/m21.jpg", p1: "#14264a", p2: "#3a7d8a", p3: "#e8b4d8", kw: "완성, 성취, 통합, 다음 장으로의 전환" }
+  ].map((c, idx) => ({ ...c, suit: "major", season: "메이저 아르카나", order: idx }));
+
+  const SUITS = [
+    { key: "wands", ko: "완드", en: "Wands", season: "완드 · 봄", p1: "#192d4f", p2: "#2e7c7b", p3: "#d97aa8", p4: "#9fe3c2", base: "열정·행동·창의" },
+    { key: "cups", ko: "컵", en: "Chalices", season: "칼리스(컵) · 가을", p1: "#201b3d", p2: "#8f3f58", p3: "#d97d48", p4: "#f2be7a", base: "감정·관계·공감" },
+    { key: "swords", ko: "소드", en: "Swords", season: "소드 · 겨울", p1: "#0c1930", p2: "#2f4f7f", p3: "#7c99c2", p4: "#e3eefc", base: "생각·판단·소통" },
+    { key: "pentacles", ko: "펜타클", en: "Pentacles", season: "펜타클 · 여름", p1: "#1f332c", p2: "#6b7d3c", p3: "#d49a45", p4: "#f7d983", base: "현실·재정·안정" }
+  ];
+
+  const RANKS = [
+    { num: "A", ko: "에이스", en: "Ace", kw: "새 씨앗, 순수한 시작" },
+    { num: "2", ko: "2", en: "Two", kw: "균형, 조율, 선택" },
+    { num: "3", ko: "3", en: "Three", kw: "확장, 협업, 성장" },
+    { num: "4", ko: "4", en: "Four", kw: "안정, 휴식, 기반" },
+    { num: "5", ko: "5", en: "Five", kw: "변화, 시험, 갈등" },
+    { num: "6", ko: "6", en: "Six", kw: "조화, 도움, 보상" },
+    { num: "7", ko: "7", en: "Seven", kw: "인내, 점검, 도전" },
+    { num: "8", ko: "8", en: "Eight", kw: "속도, 숙련, 몰입" },
+    { num: "9", ko: "9", en: "Nine", kw: "성취 직전, 자족, 집중" },
+    { num: "10", ko: "10", en: "Ten", kw: "완결, 누적, 한계점" },
+    { num: "P", ko: "페이지", en: "Page", kw: "소식, 호기심, 첫걸음" },
+    { num: "N", ko: "나이트", en: "Knight", kw: "추진력, 이동, 실행" },
+    { num: "Q", ko: "퀸", en: "Queen", kw: "성숙한 돌봄, 내실" },
+    { num: "K", ko: "킹", en: "King", kw: "통달, 책임, 안정된 주도권" }
+  ];
+
+  const MINOR_CARDS = [];
+  for (const s of SUITS) {
+    RANKS.forEach((r, idx) => {
+      MINOR_CARDS.push({
+        id: `${s.key[0]}${r.num}`,
+        num: r.num,
+        ko: `${s.ko} ${r.ko}`,
+        en: `${r.en} of ${s.en}`,
+        suit: s.key,
+        season: s.season,
+        order: idx,
+        img: `assets/${s.key[0]}${idx + 1}.jpg`,
+        p1: s.p1, p2: s.p2, p3: s.p3, p4: s.p4,
+        sym: s.key,
+        kw: `${s.base} — ${r.kw}`
+      });
+    });
+  }
+
+  const ALL_CARDS = [...MAJOR_CARDS, ...MINOR_CARDS]; // 78 cards
+  const CARD_MAP = new Map(ALL_CARDS.map(c => [c.id, c]));
+
+  const SPREAD_META = {
+    one: { name: "원카드", labels: ["핵심"] },
+    three: { name: "3카드", labels: ["과거", "현재", "미래"] },
+    choice: { name: "양자택일", labels: ["현재", "A 진행", "B 진행", "A 결과", "B 결과"] },
+    compat: { name: "궁합", labels: ["남자 외면", "남자 내면", "여자 외면", "여자 내면", "궁합"] },
+    celtic: { name: "켈틱 크로스", labels: ["현재", "장애·교차", "내면", "과거", "외면", "가까운 미래", "남이 생각하는 나", "내가 생각하는 나", "희망·두려움", "결과"] },
+    custom: { name: "자유 리딩", labels: [] }
+  };
+
+  function suitMiniIcon(suit) {
+    if (suit === "wands") return "✦";
+    if (suit === "cups") return "☽";
+    if (suit === "swords") return "✧";
+    if (suit === "pentacles") return "◈";
+    return "✦";
+  }
+
+  function emblemSvg(card) {
+    const stroke = "#e8cb84";
+    const glow = "#c9a557";
+    switch (card.sym) {
+      case "wands":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M29 63 L32 9" stroke="${stroke}" stroke-width="3.6" stroke-linecap="round"/><path d="M31 23 C22 19 20 14 23 11 C28 15 30 19 31 23 Z" fill="${glow}"/><path d="M30 38 C39 34 42 29 39 25 C34 29 31 34 30 38 Z" fill="${glow}"/><path d="M29 50 C21 47 18 43 21 39 C26 43 28 47 29 50 Z" fill="${glow}"/><circle cx="32" cy="9" r="3.5" fill="#ffe8f2"/></svg>`;
+      case "cups":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M16 16 H44 C44 35 39 42 30 42 C21 42 16 35 16 16 Z" fill="${glow}" fill-opacity="0.28" stroke="${stroke}" stroke-width="2.4"/><path d="M30 42 V58" stroke="${stroke}" stroke-width="2.8"/><path d="M19 60 H41" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round"/><path d="M22 24 C26 20 34 28 38 24" stroke="${glow}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+      case "swords":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M30 7 L35 19 L33 48 H27 L25 19 Z" fill="${glow}" fill-opacity="0.3" stroke="${stroke}" stroke-width="2"/><path d="M15 48 H45" stroke="${stroke}" stroke-width="3.2" stroke-linecap="round"/><path d="M30 48 V61" stroke="${stroke}" stroke-width="3.6" stroke-linecap="round"/><circle cx="30" cy="64" r="3.2" fill="${stroke}"/></svg>`;
+      case "pentacles":
+        return `<svg viewBox="0 0 60 72" fill="none"><circle cx="30" cy="36" r="21" fill="${glow}" fill-opacity="0.22" stroke="${stroke}" stroke-width="2.3"/><polygon points="30,17 35,31 49,31 38,40 42,54 30,45 18,54 22,40 11,31 25,31" fill="none" stroke="${stroke}" stroke-width="1.9"/></svg>`;
+      case "sun":
+        return `<svg viewBox="0 0 60 72" fill="none"><circle cx="30" cy="36" r="11" fill="${glow}" fill-opacity="0.65" stroke="${stroke}" stroke-width="2"/><g stroke="${stroke}" stroke-width="1.8" stroke-linecap="round"><line x1="30" y1="11" x2="30" y2="20"/><line x1="30" y1="52" x2="30" y2="61"/><line x1="8" y1="36" x2="16" y2="36"/><line x1="44" y1="36" x2="52" y2="36"/><line x1="14" y1="20" x2="20" y2="26"/><line x1="40" y1="46" x2="46" y2="52"/><line x1="46" y1="20" x2="40" y2="26"/><line x1="20" y1="46" x2="14" y2="52"/></g></svg>`;
+      case "moon":
+      case "crescent":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M36 14 A21 21 0 1 0 42 54 A16 16 0 1 1 36 14 Z" fill="${glow}" fill-opacity="0.55" stroke="${stroke}" stroke-width="2"/><circle cx="43" cy="23" r="2.2" fill="#fff"/></svg>`;
+      case "star":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M30 10 L34 30 L52 36 L34 42 L30 62 L26 42 L8 36 L26 30 Z" fill="${glow}" fill-opacity="0.45" stroke="${stroke}" stroke-width="2"/></svg>`;
+      case "heart":
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M30 56 C12 43 10 25 20 19 C26 16 30 23 30 23 C30 23 34 16 40 19 C50 25 48 43 30 56 Z" fill="${glow}" fill-opacity="0.4" stroke="${stroke}" stroke-width="2"/></svg>`;
+      case "wheel":
+      case "wreath":
+        return `<svg viewBox="0 0 60 72" fill="none"><circle cx="30" cy="36" r="19" stroke="${stroke}" stroke-width="2" fill="${glow}" fill-opacity="0.18"/><circle cx="30" cy="36" r="10" stroke="${stroke}" stroke-width="1.4" stroke-dasharray="3 2"/><line x1="30" y1="17" x2="30" y2="55" stroke="${stroke}" stroke-width="1.3"/><line x1="11" y1="36" x2="49" y2="36" stroke="${stroke}" stroke-width="1.3"/></svg>`;
+      default:
+        return `<svg viewBox="0 0 60 72" fill="none"><path d="M30 12 L46 36 L30 60 L14 36 Z" fill="${glow}" fill-opacity="0.3" stroke="${stroke}" stroke-width="2"/><circle cx="30" cy="36" r="5.5" stroke="${stroke}" stroke-width="1.8"/></svg>`;
+    }
+  }
+
+  function painterlyBg(card) {
+    const p1 = card.p1, p2 = card.p2, p3 = card.p3, p4 = card.p4 || "#f4e6d0";
+    const shift = (card.order || 0) * 14;
+    const h1 = 92 + Math.sin(shift * 0.14) * 11;
+    return `<svg viewBox="0 0 80 132" preserveAspectRatio="xMidYMid slice" style="width:100%;height:100%;display:block;">
+      <linearGradient id="g_${card.id}_${Math.random().toString(36).slice(2,5)}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${p1}"/><stop offset="58%" stop-color="${p2}"/><stop offset="100%" stop-color="${p3}"/>
+      </linearGradient>
+      <rect width="80" height="132" fill="${p2}"/>
+      <path d="M0 0 H80 V${h1} Q40 ${h1 - 14} 0 ${h1} Z" fill="${p1}" fill-opacity="0.72"/>
+      <path d="M-8 ${h1} Q22 ${h1 - 12} 46 ${h1 + 6} T90 ${h1 - 4} L90 136 L-8 136 Z" fill="${p3}" fill-opacity="0.55"/>
+      <circle cx="${20 + (shift * 2 % 42)}" cy="${28 + (shift % 20)}" r="15" fill="${p4}" fill-opacity="0.16"/>
+    </svg>`;
+  }
+
+  function cardFaceHtml(card) {
+    if (card.img) {
+      return `
+        <div class="tarot-face has-img ${card.suit === "major" ? "is-major" : "is-minor"}">
+          <img class="card-img" src="${card.img}" alt="${card.ko}" draggable="false">
+          <div class="img-num">${card.num}</div>
+          <div class="img-caption"><div class="c-ko">${card.ko}</div></div>
+        </div>
+      `;
+    }
+    if (card.suit === "major") {
+      return `
+        <div class="tarot-face is-major">
+          <div class="major-box">
+            <div class="c-num">${card.num}</div>
+            <div class="c-sym">${emblemSvg(card)}</div>
+            <div class="c-label"><div class="c-ko">${card.ko}</div></div>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="tarot-face is-minor">
+        <div class="minor-top"><span>${card.num}</span><span>${suitMiniIcon(card.suit)}</span></div>
+        <div class="minor-mid">${emblemSvg(card)}</div>
+        <div class="minor-bot"><div class="c-ko">${card.ko}</div></div>
+      </div>
+    `;
+  }
+
+  // --- Storage ---
+  const KEY_HIST_IDS = "mytarot_hist_ids";
+  const KEY_HIST_PREFIX = "mytarot_rec_";
+  function lsGet(k, fb) { try { const v = localStorage.getItem(k); return v === null ? fb : v; } catch { return fb; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+  function lsDel(k) { try { localStorage.removeItem(k); } catch {} }
+
+  // --- State ---
+  let spreadType = "three";
+  let targetCount = 3;
+  let customCount = 4;
+  let question = "";
+  let deckIds = [];
+  let pickedIds = [];
+  let revealedSet = new Set();
+  let autoArranging = false;
+
+  // --- Helpers ---
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  }
+
+  const toastEl = document.getElementById("toast");
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  function openSheet(id) { document.getElementById(id).classList.add("open"); }
+  function closeSheet(id) { document.getElementById(id).classList.remove("open"); }
+  document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => closeSheet(b.dataset.close)));
+  document.querySelectorAll(".sheet-backdrop").forEach(bd => bd.addEventListener("click", e => {
+    if (e.target === bd) bd.classList.remove("open");
+  }));
+
+  // --- SCREEN 1: SETUP ---
+  const customRow = document.getElementById("customRow");
+  const customCountEl = document.getElementById("customCount");
+
+  function selectSpread(type, count) {
+    spreadType = type;
+    targetCount = count;
+    document.querySelectorAll(".spread-option").forEach(b => {
+      b.classList.toggle("selected", b.dataset.type === type);
+    });
+    customRow.classList.toggle("selected", type === "custom");
+  }
+
+  document.querySelectorAll(".spread-option").forEach(btn => {
+    btn.addEventListener("click", () => selectSpread(btn.dataset.type, Number(btn.dataset.count)));
+  });
+
+  document.getElementById("stepMinus").addEventListener("click", () => {
+    customCount = Math.max(1, customCount - 1);
+    customCountEl.textContent = customCount;
+    selectSpread("custom", customCount);
+  });
+  document.getElementById("stepPlus").addEventListener("click", () => {
+    customCount = Math.min(10, customCount + 1);
+    customCountEl.textContent = customCount;
+    selectSpread("custom", customCount);
+  });
+  customRow.addEventListener("click", (e) => {
+    if (e.target.tagName !== "BUTTON") selectSpread("custom", customCount);
+  });
+
+  function startFullScreenDraw() {
+    question = document.getElementById("setupQuestion").value.trim();
+    deckIds = shuffle(ALL_CARDS.map(c => c.id));
+    pickedIds = [];
+    revealedSet.clear();
+    autoArranging = false;
+    document.getElementById("drawDoneBanner").classList.remove("show");
+    renderDrawGrid();
+    showScreen("screenDraw");
+  }
+
+  document.getElementById("btnStartDraw").addEventListener("click", startFullScreenDraw);
+
+  // --- SCREEN 2: FULL-SCREEN DRAW ---
+  const drawGrid = document.getElementById("drawGrid");
+  const drawProgressText = document.getElementById("drawProgressText");
+  const drawSpreadHint = document.getElementById("drawSpreadHint");
+
+  function updateDrawHeader() {
+    drawProgressText.textContent = `${pickedIds.length} / ${targetCount}장 선택`;
+    const meta = SPREAD_META[spreadType];
+    const nextLabel = meta?.labels?.[pickedIds.length];
+    if (pickedIds.length >= targetCount) {
+      drawSpreadHint.textContent = "선택 완료! 잠시 후 자동으로 배치돼요";
+    } else if (nextLabel) {
+      drawSpreadHint.textContent = `다음 자리: ${pickedIds.length + 1}. ${nextLabel}`;
+    } else {
+      drawSpreadHint.textContent = "원하는 카드를 탭해 골라 주세요";
+    }
+  }
+
+  function renderDrawGrid() {
+    updateDrawHeader();
+    drawGrid.innerHTML = "";
+    deckIds.forEach((id) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pick-card";
+      btn.setAttribute("aria-label", "카드 선택");
+      const orderIdx = pickedIds.indexOf(id);
+      if (orderIdx !== -1) {
+        btn.classList.add("picked");
+        btn.dataset.order = String(orderIdx + 1);
+      }
+      btn.addEventListener("click", () => handlePick(id, btn));
+      drawGrid.appendChild(btn);
+    });
+  }
+
+  function handlePick(id, btn) {
+    if (autoArranging) return;
+    const existing = pickedIds.indexOf(id);
+    if (existing !== -1) {
+      // Allow deselecting before finishing
+      pickedIds.splice(existing, 1);
+      renderDrawGrid();
+      return;
+    }
+    if (pickedIds.length >= targetCount) return;
+
+    pickedIds.push(id);
+    btn.classList.add("picked");
+    btn.dataset.order = String(pickedIds.length);
+    updateDrawHeader();
+
+    // Auto-arrange when all required cards are picked!
+    if (pickedIds.length === targetCount) {
+      autoArranging = true;
+      document.getElementById("drawDoneBanner").classList.add("show");
+      setTimeout(() => {
+        autoArranging = false;
+        document.getElementById("drawDoneBanner").classList.remove("show");
+        openReadingScreen(true);
+      }, 480);
+    }
+  }
+
+  document.getElementById("btnDrawBack").addEventListener("click", () => showScreen("screenSetup"));
+  document.getElementById("btnReshuffle").addEventListener("click", () => {
+    if (autoArranging) return;
+    pickedIds = [];
+    deckIds = shuffle(ALL_CARDS.map(c => c.id));
+    drawGrid.classList.remove("shuffling");
+    void drawGrid.offsetWidth;
+    drawGrid.classList.add("shuffling");
+    renderDrawGrid();
+    showToast("78장 카드를 다시 섞었어요");
+  });
+
+  // --- SCREEN 3: AUTO-ARRANGED READING ---
+  const spreadBoard = document.getElementById("spreadBoard");
+
+  function openReadingScreen(autoReveal) {
+    const meta = SPREAD_META[spreadType] || SPREAD_META.custom;
+    document.getElementById("readSpreadName").textContent = `${meta.name} (${pickedIds.length}장)`;
+    document.getElementById("readQuestionText").textContent = question || "정방향 · 78장 풀 덱";
+
+    spreadBoard.className = "spread-board";
+    if (spreadType === "one" || pickedIds.length === 1) spreadBoard.classList.add("layout-row", "layout-one");
+    else if (spreadType === "choice" && pickedIds.length === 5) spreadBoard.classList.add("layout-choice");
+    else if (spreadType === "compat" && pickedIds.length === 5) spreadBoard.classList.add("layout-compat");
+    else if (spreadType === "celtic" && pickedIds.length === 10) spreadBoard.classList.add("layout-celtic");
+    else spreadBoard.classList.add("layout-row");
+
+    spreadBoard.innerHTML = "";
+    if (!autoReveal) {
+      // Loaded from history -> all revealed
+      pickedIds.forEach(id => revealedSet.add(id));
+    } else {
+      revealedSet.clear();
+    }
+
+    pickedIds.forEach((id, idx) => {
+      const card = CARD_MAP.get(id);
+      if (!card) return;
+      const posLabel = meta.labels[idx] || `${idx + 1}번`;
+
+      const item = document.createElement("div");
+      item.className = `slot-item spos-${idx + 1}`;
+      item.style.animationDelay = `${idx * 65}ms`;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tarot-card" + (revealedSet.has(id) ? "" : " face-down");
+      btn.innerHTML = `<div class="tarot-inner">${cardFaceHtml(card)}<div class="tarot-back"></div></div>`;
+
+      btn.addEventListener("click", () => {
+        if (!revealedSet.has(id)) {
+          revealedSet.add(id);
+          btn.classList.remove("face-down");
+        } else {
+          openDetailSheet(card, idx + 1, posLabel);
+        }
+      });
+
+      const labelEl = document.createElement("div");
+      labelEl.className = "slot-meta";
+      labelEl.innerHTML = `<strong>${idx + 1}</strong> ${posLabel}`;
+
+      item.appendChild(btn);
+      item.appendChild(labelEl);
+      spreadBoard.appendChild(item);
+
+      // Smooth sequential auto-flip so the reading unfolds beautifully!
+      if (autoReveal) {
+        setTimeout(() => {
+          revealedSet.add(id);
+          btn.classList.remove("face-down");
+        }, 280 + idx * 140);
+      }
+    });
+
+    showScreen("screenRead");
+  }
+
+  document.getElementById("btnFlipAll").addEventListener("click", () => {
+    const allOpen = pickedIds.every(id => revealedSet.has(id));
+    const cards = spreadBoard.querySelectorAll(".tarot-card");
+    pickedIds.forEach((id, idx) => {
+      if (allOpen) {
+        revealedSet.delete(id);
+        cards[idx]?.classList.add("face-down");
+      } else {
+        revealedSet.add(id);
+        cards[idx]?.classList.remove("face-down");
+      }
+    });
+  });
+
+  document.getElementById("btnReadHome").addEventListener("click", () => showScreen("screenSetup"));
+  document.getElementById("btnDrawAgain").addEventListener("click", startFullScreenDraw);
+
+  // Detail Sheet
+  function openDetailSheet(card, num, posLabel) {
+    document.getElementById("dtTitle").textContent = card.ko;
+    document.getElementById("dtSub").textContent = card.en;
+    document.getElementById("dtPosTag").textContent = `${num} · ${posLabel}`;
+    document.getElementById("dtSeasonTag").textContent = card.season;
+    document.getElementById("dtKw").textContent = card.kw;
+    document.getElementById("dtCardWrap").innerHTML = `<div class="tarot-card" style="cursor:default;"><div class="tarot-inner">${cardFaceHtml(card)}</div></div>`;
+    openSheet("detailSheet");
+  }
+
+  // History & Save
+  function getHistIds() {
+    try { const a = JSON.parse(lsGet(KEY_HIST_IDS, "[]")); return Array.isArray(a) ? a : []; } catch { return []; }
+  }
+  function saveHistIds(ids) { lsSet(KEY_HIST_IDS, JSON.stringify(ids)); }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function renderHistory() {
+    const listEl = document.getElementById("historyList");
+    const ids = getHistIds();
+    if (ids.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center;font-size:12px;color:var(--text-dim);padding:18px 0;">아직 저장된 리딩 기록이 없어요.</div>`;
+      return;
+    }
+    listEl.innerHTML = "";
+    ids.forEach(rid => {
+      const raw = lsGet(KEY_HIST_PREFIX + rid, "");
+      if (!raw) return;
+      let rec; try { rec = JSON.parse(raw); } catch { return; }
+      const item = document.createElement("div");
+      item.className = "history-item";
+      const title = rec.question || `${SPREAD_META[rec.spreadType]?.name || "리딩"} (${rec.pickedIds?.length || 0}장)`;
+      const dt = new Date(rec.createdAt).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      item.innerHTML = `
+        <div class="history-meta">
+          <strong>${esc(title)}</strong>
+          <span>${dt} · ${rec.pickedIds?.length || 0}장</span>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" class="pill-btn" data-load="${rid}">열기</button>
+          <button type="button" class="pill-btn" style="color:#f6bec3;border-color:rgba(228,125,134,0.45);" data-del="${rid}">삭제</button>
+        </div>
+      `;
+      item.querySelector("[data-load]").addEventListener("click", () => {
+        spreadType = rec.spreadType || "three";
+        targetCount = rec.pickedIds?.length || 3;
+        question = rec.question || "";
+        pickedIds = (rec.pickedIds || []).filter(id => CARD_MAP.has(id));
+        document.getElementById("memoQuestion").value = rec.question || "";
+        document.getElementById("memoNote").value = rec.note || "";
+        closeSheet("historySheet");
+        openReadingScreen(false);
+      });
+      item.querySelector("[data-del]").addEventListener("click", () => {
+        lsDel(KEY_HIST_PREFIX + rid);
+        saveHistIds(getHistIds().filter(x => x !== rid));
+        renderHistory();
+      });
+      listEl.appendChild(item);
+    });
+  }
+
+  document.getElementById("btnOpenSave").addEventListener("click", () => {
+    document.getElementById("saveFormWrap").style.display = "block";
+    document.getElementById("histTitle").textContent = "리딩 저장 & 기록";
+    document.getElementById("memoQuestion").value = question;
+    renderHistory();
+    openSheet("historySheet");
+  });
+
+  document.getElementById("btnOpenHistoryRead").addEventListener("click", () => {
+    document.getElementById("saveFormWrap").style.display = "block";
+    document.getElementById("histTitle").textContent = "리딩 기록";
+    renderHistory();
+    openSheet("historySheet");
+  });
+
+  document.getElementById("btnOpenHistorySetup").addEventListener("click", () => {
+    document.getElementById("saveFormWrap").style.display = "none";
+    document.getElementById("histTitle").textContent = "저장된 리딩 기록";
+    renderHistory();
+    openSheet("historySheet");
+  });
+
+  document.getElementById("btnSaveReading").addEventListener("click", () => {
+    if (pickedIds.length === 0) return;
+    const rid = `${Date.now()}`;
+    const q = document.getElementById("memoQuestion").value.trim();
+    const note = document.getElementById("memoNote").value.trim();
+    question = q;
+    const rec = { id: rid, createdAt: Date.now(), spreadType, pickedIds, question: q, note };
+    lsSet(KEY_HIST_PREFIX + rid, JSON.stringify(rec));
+    const ids = getHistIds(); ids.unshift(rid); saveHistIds(ids.slice(0, 40));
+    renderHistory();
+    showToast("리딩을 저장했어요");
+  });
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
