@@ -1,4 +1,4 @@
-const CACHE_NAME = 'my-tarot-v2-najeon';
+const CACHE_NAME = 'my-tarot-v3-swords';
 const CORE_ASSETS = [
   './',
   './index.html',
